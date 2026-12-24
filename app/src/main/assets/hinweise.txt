@@ -1,0 +1,56 @@
+# Wörter, die allein gehört nicht eindeutig sind (gleich klingende Wörter, groß/klein).
+# Die App spricht nach dem Wort zusätzlich diesen Beispielsatz. Format: Wort|Satz
+Arm|Der Arm tut weh.
+Bank|Wir sitzen auf der Bank.
+Band|Das Band ist rot.
+Laib|Ein Laib Brot.
+Meer|Wir baden im Meer.
+Rad|Ich fahre mit dem Rad.
+Regen|Der Regen ist nass.
+Seite|Lies die nächste Seite.
+Stadt|Wir wohnen in der Stadt.
+Wagen|Der Wagen fährt schnell.
+Weg|Der Weg ist lang.
+Uhr|Die Uhr tickt.
+Zahn|Der Zahn wackelt.
+aßen|Wir aßen Suppe.
+backen|Wir backen Kuchen.
+baden|Wir baden im See.
+bis|Warte bis morgen.
+bist|Du bist nett.
+das|Wir sehen das Haus.
+dem|Ich helfe dem Kind.
+den|Ich sehe den Baum.
+denken|Wir denken nach.
+essen|Wir essen Suppe.
+fielen|Die Blätter fielen vom Baum.
+gelb|Die Sonne ist gelb.
+heute|Wir gehen heute schwimmen.
+ihm|Ich helfe ihm.
+ihn|Ich sehe ihn.
+ihnen|Ich helfe meinen Eltern. Ich helfe ihnen.
+im|Wir sind im Haus.
+in|Wir gehen in das Haus.
+ist|Der Ball ist rund.
+leben|Fische leben im Wasser.
+Leute|Viele Leute sind da.
+lieben|Wir lieben Tiere.
+malen|Wir malen ein Bild.
+man|Das macht man nicht.
+Mann|Der Mann lacht.
+morgen|Wir sehen uns morgen.
+reden|Wir reden zusammen.
+reich|Der König ist reich.
+reisen|Wir reisen in ein anderes Land.
+seit|Ich warte seit gestern.
+sie|Meine Schwester lacht, denn sie freut sich.
+sieben|Ich bin sieben Jahre alt.
+singen|Wir singen ein Lied.
+viel|Ich habe viel Zeit.
+vier|Der Tisch hat vier Beine.
+wahr|Die Geschichte ist wahr.
+wen|Ich weiß, wen du meinst.
+wieder|Komm bald wieder.
+wird|Es wird dunkel.
+zahlen|Wir zahlen an der Kasse.
+Zahl|Sieben ist eine Zahl.
