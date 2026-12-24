@@ -1,0 +1,128 @@
+name: Android Build
+
+# Push auf main (App betroffen) oder "Run workflow": signierte APK bauen und als GitHub-Release
+# veröffentlichen. Die APK ist dann direkt herunterladbar, die neueste immer unter
+#   https://github.com/<owner>/<repo>/releases/latest/download/deutsch-app.apk
+# Pull Requests bauen und testen nur. Pushes auf andere Branches lösen nichts aus (spart Actions-Minuten).
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'app/**'
+      - 'gradle/**'
+      - '*.gradle.kts'
+      - 'gradle.properties'
+      - '.github/workflows/android.yml'
+  pull_request:
+    paths:
+      - 'app/**'
+      - 'gradle/**'
+      - '*.gradle.kts'
+      - 'gradle.properties'
+      - '.github/workflows/android.yml'
+  workflow_dispatch:
+
+# Ein neuer Push bricht den noch laufenden Build desselben PRs ab (auf main nie – dort entstehen Releases)
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: write   # Releases anlegen
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Keystore aus Secret wiederherstellen
+        env:
+          KEYSTORE_BASE64: ${{ secrets.DEUTSCHAPP_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > release.jks
+            echo "DEUTSCHAPP_KEYSTORE_FILE=release.jks" >> "$GITHUB_ENV"
+          else
+            echo "::warning::Secret DEUTSCHAPP_KEYSTORE_BASE64 fehlt – Release-APK bleibt unsigniert, es wird kein Release erstellt."
+          fi
+
+      - name: Tests und Build
+        env:
+          DEUTSCHAPP_VERSION_CODE: ${{ github.run_number }}
+          DEUTSCHAPP_KEYSTORE_PASSWORD: ${{ secrets.DEUTSCHAPP_KEYSTORE_PASSWORD }}
+          DEUTSCHAPP_KEY_ALIAS: ${{ secrets.DEUTSCHAPP_KEY_ALIAS }}
+          DEUTSCHAPP_KEY_PASSWORD: ${{ secrets.DEUTSCHAPP_KEY_PASSWORD }}
+        run: ./gradlew --no-daemon testDebugUnitTest assembleDebug assembleRelease
+
+      - name: Keystore entfernen
+        if: always()
+        run: rm -f release.jks
+
+      - name: APK prüfen und benennen
+        id: apk
+        run: |
+          VERSION="0.1.${{ github.run_number }}"
+          mkdir -p dist
+          SRC=app/build/outputs/apk/release/app-release.apk
+          if [ -f "$SRC" ]; then
+            BT=$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)
+            "$ANDROID_HOME/build-tools/$BT/apksigner" verify --print-certs "$SRC" | grep "certificate DN" | head -1
+            cp "$SRC" "dist/deutsch-app-$VERSION.apk"
+            cp "$SRC" dist/deutsch-app.apk
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+          fi
+          cp app/build/outputs/apk/debug/app-debug.apk "dist/deutsch-app-$VERSION-debug.apk"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          for f in dist/*.apk; do printf '%s  %.1f MB\n' "$(basename "$f")" "$(echo "$(stat -c %s "$f") / 1048576" | bc -l)"; done | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Release veröffentlichen
+        if: steps.apk.outputs.signed == 'true' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.apk.outputs.version }}
+        run: |
+          TAG="v$VERSION"
+          {
+            echo "Signierte App-Version $VERSION (Build ${{ github.run_number }})."
+            echo
+            echo "**Installieren:** \`deutsch-app-$VERSION.apk\` auf dem Handy herunterladen und antippen."
+            echo "Neueste Version immer unter: https://github.com/${{ github.repository }}/releases/latest/download/deutsch-app.apk"
+            echo
+            echo "Änderungen:"
+            git log -1 --pretty=format:'- %s'
+          } > notes.md
+          gh release create "$TAG" "dist/deutsch-app-$VERSION.apk" dist/deutsch-app.apk \
+            --title "Deutsch-App $VERSION" --notes-file notes.md --target "$GITHUB_SHA" --latest
+          echo "### Download" >> "$GITHUB_STEP_SUMMARY"
+          echo "https://github.com/${{ github.repository }}/releases/tag/$TAG" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Alte Releases aufräumen (die letzten 10 bleiben)
+        if: steps.apk.outputs.signed == 'true' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release list --limit 100 --json tagName,createdAt --jq 'sort_by(.createdAt) | reverse | .[10:] | .[].tagName' |
+            while read -r tag; do gh release delete "$tag" --yes --cleanup-tag; done
+
+      # Nur außerhalb von main (PR, "Run workflow" auf einem Branch) gibt es kein Release – dann die APKs
+      # als Artifact zum Testen. Ohne die doppelte deutsch-app.apk und nur 1 Tag aufbewahrt, weil Artifacts
+      # das Speicherlimit des Accounts belegen (Releases dagegen nicht). Ist das Limit doch einmal voll,
+      # bleibt der Build trotzdem grün – Tests und Build sind dann ja gelaufen.
+      - uses: actions/upload-artifact@v4
+        if: github.ref != 'refs/heads/main'
+        continue-on-error: true
+        with:
+          name: deutsch-app-${{ github.run_number }}
+          path: dist/deutsch-app-*.apk
+          retention-days: 1
+          compression-level: 0
